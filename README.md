@@ -8,7 +8,7 @@ Kotlin + Jetpack Compose, un solo módulo.
 | Fase | Qué incluye | Estado |
 |---|---|---|
 | 1 | Horario, grabación en segundo plano, guardado local | ✅ |
-| 2 | Lista de grabaciones | pendiente |
+| 2 | Lista de grabaciones + clases desde Google Calendar | ✅ |
 | 3 | Inicio de sesión con Google + subida a Drive | pendiente |
 | 4 | Recordatorios antes de cada clase | pendiente |
 
@@ -20,10 +20,12 @@ Todo el código está en `app/src/main/java/com/sebastian/grabadora/`:
 |---|---|
 | `App.kt` | Arranque de la app: base de datos y canales de notificación. |
 | `data/` | Base de datos local (Room). `SchoolClass` = una clase del horario, `Recording` = una grabación y su estado. |
-| `schedule/Schedule.kt` | Zona horaria (America/Bogota), qué clase hay ahora y cuál es la próxima. |
+| `schedule/Schedule.kt` | Zona horaria (America/Bogota), qué clase hay ahora y cuál es la próxima. Une las clases del calendario y las manuales en una sola lista (`ClassSlot`). |
+| `calendar/CalendarSource.kt` | Lee los eventos de los calendarios elegidos (Google Calendar sincronizado en el teléfono; no requiere iniciar sesión en la app). El título del evento es el nombre de la clase. Se ignoran los eventos de todo el día. |
+| `settings/AppSettings.kt` | Ajustes guardados en el teléfono (calendarios elegidos). |
 | `recording/RecordingService.kt` | Servicio en primer plano que graba (AAC .m4a, mono, 64 kbps) con la pantalla apagada y muestra la notificación con el tiempo y el botón **Detener**. |
 | `recording/FileNaming.kt` | Nombres de archivo `YYYY-MM-DD_HHmm_Clase.m4a`. |
-| `ui/` | Pantallas en Compose: `HomeScreen` (Grabar) y `TimetableScreen` (Horario). |
+| `ui/` | Pantallas en Compose: `HomeScreen` (Grabar), `TimetableScreen` + `CalendarCard` (Horario), `RecordingsScreen` (Grabaciones, con reproductor y borrado). |
 
 Las grabaciones se guardan en la carpeta privada de la app en el teléfono:
 `Android/data/com.sebastian.grabadora/files/Grabaciones/`
@@ -62,6 +64,8 @@ Si faltan, la app compila igual pero con una clave de prueba distinta.
 4. Arriba, en la lista de dispositivos, elige tu teléfono y haz clic en el botón verde ▶ **Run**.
 
 Para traer cambios nuevos desde GitHub: **Git → Pull** y luego ▶ **Run**.
+
+Pruebas: `./gradlew testDebugUnitTest`.
 
 Desde la terminal: `./gradlew assembleRelease` (el APK queda en `app/build/outputs/apk/release/`).
 

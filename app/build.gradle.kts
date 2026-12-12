@@ -15,8 +15,8 @@ android {
         applicationId = "com.sebastian.grabadora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
     }
 
     // One fixed signing key, so updates install over the previous version and the SHA-1
@@ -71,6 +71,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+
+    testImplementation("junit:junit:4.13.2")
 
     // Room: local database for the timetable and the recordings list.
     val room = "2.8.4"

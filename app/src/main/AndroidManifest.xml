@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Read the class events synced from Google Calendar -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Notifications (recording notification, and class reminders later) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Lets the app ask to be excluded from battery optimization -->

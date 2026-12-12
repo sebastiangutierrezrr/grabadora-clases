@@ -37,6 +37,9 @@ interface RecordingDao {
     @Update
     suspend fun update(recording: Recording)
 
+    @Delete
+    suspend fun delete(recording: Recording)
+
     @Query("UPDATE recordings SET status = :to WHERE status = :from")
     suspend fun markStatus(from: RecordingStatus, to: RecordingStatus)
 }

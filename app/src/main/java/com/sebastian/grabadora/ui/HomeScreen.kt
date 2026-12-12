@@ -64,6 +64,7 @@ const val OTHER = "Otra"
 fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val classes by vm.classes.collectAsStateWithLifecycle()
+    val slots by vm.slots.collectAsStateWithLifecycle()
     val active by RecorderState.active.collectAsStateWithLifecycle()
     val lastSaved by RecorderState.lastSaved.collectAsStateWithLifecycle()
 
@@ -73,13 +74,14 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         while (true) { nowMillis = System.currentTimeMillis(); delay(1_000) }
     }
     val now = remember(nowMillis / 30_000) { Schedule.now() }
-    val current = Schedule.currentClass(classes, now)
-    val next = if (current == null) Schedule.nextClass(classes, now) else null
+    val current = Schedule.currentSlot(slots, now)
+    val next = if (current == null) Schedule.nextSlot(slots, now) else null
 
     // The class chosen for the next recording. Defaults to the current class.
     var chosen by remember { mutableStateOf<String?>(null) }
     val selected = chosen ?: current?.name ?: OTHER
-    val options = classes.map { it.name }.distinct().sorted() + OTHER
+    val options = (classes.map { it.name } + slots.map { it.name })
+        .distinct().sortedBy { it.lowercase() }.filter { it != OTHER } + OTHER
 
     var permissionMessage by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -126,12 +128,14 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                 } else {
                     Text("No hay clase en este momento", style = MaterialTheme.typography.titleMedium)
                     if (next != null) {
-                        val (c, start) = next
-                        val dayText = if (start.toLocalDate() == now.toLocalDate()) "hoy"
-                        else Schedule.DAY_LONG[Schedule.dayIndex(start.dayOfWeek)]
-                        Text("Próxima: ${c.name}, $dayText a las ${Schedule.timeText(c.startMinute)}")
-                    } else if (classes.isEmpty()) {
-                        Text("Agrega tus clases en la pestaña \"Horario\".")
+                        val dayText = when (next.start.toLocalDate()) {
+                            now.toLocalDate() -> "hoy"
+                            now.toLocalDate().plusDays(1) -> "mañana"
+                            else -> "el " + Schedule.DAY_LONG[Schedule.dayIndex(next.start.dayOfWeek)]
+                        }
+                        Text("Próxima: ${next.name}, $dayText a las ${Schedule.timeText(next.start)}")
+                    } else if (slots.isEmpty()) {
+                        Text("Conecta tu Google Calendar o agrega clases en la pestaña \"Horario\".")
                     }
                 }
             }

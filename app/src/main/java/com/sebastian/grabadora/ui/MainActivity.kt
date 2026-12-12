@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
                     when (tab) {
                         Tab.HOME -> HomeScreen(vm, modifier)
                         Tab.TIMETABLE -> TimetableScreen(vm, modifier)
+                        Tab.RECORDINGS -> RecordingsScreen(vm, modifier)
                     }
                 }
             }
@@ -55,5 +57,6 @@ class MainActivity : ComponentActivity() {
     private enum class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
         HOME("Grabar", Icons.Filled.Home),
         TIMETABLE("Horario", Icons.Filled.DateRange),
+        @Suppress("DEPRECATION") RECORDINGS("Grabaciones", Icons.Filled.List),
     }
 }

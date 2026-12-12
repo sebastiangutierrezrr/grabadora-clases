@@ -57,17 +57,20 @@ fun TimetableScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     )
 
     Box(modifier.fillMaxSize()) {
-        if (classes.isEmpty()) {
-            Text(
-                "Todavía no hay clases.\nToca \"Agregar clase\" para crear tu horario.",
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-            )
-        }
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Text("Mi horario", style = MaterialTheme.typography.headlineSmall) }
+            item { CalendarCard(vm) }
+            item { UpcomingClasses(vm) }
+            item {
+                Text(
+                    "Clases manuales (opcional, para clases que no están en el calendario)",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             items(sorted, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -110,6 +113,23 @@ fun TimetableScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             confirmButton = { TextButton(onClick = { vm.deleteClass(c); toDelete = null }) { Text("Eliminar") } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** The next classes (calendar + manual) so the user can check what the app sees. */
+@Composable
+private fun UpcomingClasses(vm: MainViewModel) {
+    val slots by vm.slots.collectAsStateWithLifecycle()
+    val now = Schedule.now()
+    val upcoming = slots.filter { it.end.isAfter(now) }.sortedBy { it.start }.take(5)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Próximas clases", fontWeight = FontWeight.Bold)
+            if (upcoming.isEmpty()) Text("No hay clases en los próximos días.")
+            upcoming.forEach { s ->
+                Text("${Schedule.dateTimeText(s.start)} – ${Schedule.timeText(s.end)}  ·  ${s.name}")
+            }
+        }
     }
 }
 
