@@ -9,3 +9,8 @@
 .externalNativeBuild
 .cxx
 .kotlin/
+
+# Signing key: never commit
+*.keystore
+*.jks
+keystore.properties

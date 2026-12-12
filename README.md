@@ -34,7 +34,27 @@ Las grabaciones se guardan en la carpeta privada de la app en el teléfono:
 de partida es `RecordingService.stopAndSave()`. A partir de la Fase 3, ahí se encadena el
 trabajo de subida (WorkManager), y se pueden agregar más trabajos después.
 
-## Cómo recompilar e instalar
+## Cómo instalar (la forma fácil)
+
+Descarga el archivo `GrabadoraClases-vX.apk` en el teléfono, ábrelo y toca **Instalar**.
+La primera vez Android pide permitir "instalar apps desconocidas" para la app desde la que lo
+abriste. Las versiones nuevas se instalan encima y no borran tus datos.
+
+## Firma de la app (importante)
+
+Todas las versiones se firman con la misma clave: `app/grabadora.keystore` + `keystore.properties`.
+Esos dos archivos **no están en git** (son secretos). Guarda una copia (por ejemplo en tu Drive):
+sin ellos, una versión nueva no se puede instalar encima de la anterior y habría que cambiar la
+huella SHA-1 registrada en Google Cloud. Para compilar, ponlos así:
+
+    keystore.properties          (en la carpeta principal del proyecto)
+    app/grabadora.keystore
+
+SHA-1 de la clave (se usa en la Fase 3): `8B:27:14:08:F0:13:E7:89:3C:32:AC:5F:A6:AE:D1:5D:A0:74:B4:68`
+
+Si faltan, la app compila igual pero con una clave de prueba distinta.
+
+## Cómo recompilar e instalar con Android Studio (opcional)
 
 1. Abre la carpeta del proyecto en Android Studio (o **File → Open**).
 2. Si Android Studio lo pide, haz clic en **Sync Now** y espera a que termine.
@@ -43,7 +63,7 @@ trabajo de subida (WorkManager), y se pueden agregar más trabajos después.
 
 Para traer cambios nuevos desde GitHub: **Git → Pull** y luego ▶ **Run**.
 
-Desde la terminal: `./gradlew assembleDebug` (el APK queda en `app/build/outputs/apk/debug/`).
+Desde la terminal: `./gradlew assembleRelease` (el APK queda en `app/build/outputs/apk/release/`).
 
 Versiones: Android Gradle Plugin 8.13, Kotlin 2.2, compileSdk/targetSdk 36, minSdk 26.
 Si Android Studio ofrece actualizar el Android Gradle Plugin, se puede ignorar.

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,8 +19,26 @@ android {
         versionName = "0.1"
     }
 
+    // One fixed signing key, so updates install over the previous version and the SHA-1
+    // registered in Google Cloud never changes. The key is NOT in git: put the files
+    // app/grabadora.keystore and keystore.properties (see README) next to the project.
+    val keystoreProps = rootProject.file("keystore.properties")
+    val personal = if (keystoreProps.exists()) {
+        val props = Properties().apply { keystoreProps.inputStream().use { load(it) } }
+        signingConfigs.create("personal") {
+            storeFile = file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else null
+
     buildTypes {
+        debug {
+            if (personal != null) signingConfig = personal
+        }
         release {
+            signingConfig = personal ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
