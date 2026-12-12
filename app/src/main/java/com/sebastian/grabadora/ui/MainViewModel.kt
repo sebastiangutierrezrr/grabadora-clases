@@ -7,6 +7,8 @@ import com.sebastian.grabadora.App
 import com.sebastian.grabadora.calendar.CalendarSource
 import com.sebastian.grabadora.data.Recording
 import com.sebastian.grabadora.data.SchoolClass
+import com.sebastian.grabadora.drive.DriveClient
+import com.sebastian.grabadora.pipeline.Pipeline
 import com.sebastian.grabadora.schedule.ClassSlot
 import com.sebastian.grabadora.schedule.Schedule
 import kotlinx.coroutines.Dispatchers
@@ -62,4 +64,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         r.filePath?.let { File(it).delete() }
         db.recordingDao().delete(r)
     }
+
+    /** Called after Google gave permission: remember it and upload everything pending. */
+    fun onDriveAuthorized(token: String?) = viewModelScope.launch(Dispatchers.IO) {
+        val email = token?.let { DriveClient.userEmail(it) }
+        settings.setDrive(true, email)
+        Pipeline.enqueueAllPending(app, replace = true)
+    }
+
+    fun disconnectDrive() = settings.setDrive(false, null)
+
+    fun setWifiOnly(value: Boolean) = viewModelScope.launch {
+        settings.setWifiOnly(value)
+        Pipeline.enqueueAllPending(app, replace = true) // apply the new network rule
+    }
+
+    fun retryUpload(r: Recording) = Pipeline.enqueue(app, r.id, replace = true)
 }

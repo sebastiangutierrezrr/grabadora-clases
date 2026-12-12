@@ -40,6 +40,9 @@ interface RecordingDao {
     @Delete
     suspend fun delete(recording: Recording)
 
+    @Query("SELECT * FROM recordings WHERE status IN (:statuses)")
+    suspend fun withStatus(vararg statuses: RecordingStatus): List<Recording>
+
     @Query("UPDATE recordings SET status = :to WHERE status = :from")
     suspend fun markStatus(from: RecordingStatus, to: RecordingStatus)
 }

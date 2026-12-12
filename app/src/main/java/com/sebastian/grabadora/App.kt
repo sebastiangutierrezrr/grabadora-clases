@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.sebastian.grabadora.data.AppDatabase
 import com.sebastian.grabadora.data.RecordingStatus
+import com.sebastian.grabadora.pipeline.Pipeline
 import com.sebastian.grabadora.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,10 @@ class App : Application() {
         // the previous process was killed mid-recording. Mark it as interrupted.
         appScope.launch {
             db.recordingDao().markStatus(from = RecordingStatus.RECORDING, to = RecordingStatus.INTERRUPTED)
+            // A recording left "uploading" was cut off: put it back in the queue.
+            db.recordingDao().markStatus(from = RecordingStatus.UPLOADING, to = RecordingStatus.SAVED)
+            // Make sure every pending recording is queued for upload.
+            Pipeline.enqueueAllPending(this@App)
         }
     }
 
@@ -40,9 +45,19 @@ class App : Application() {
                 setShowBadge(false)
             }
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_UPLOAD, "Subida a Google Drive", NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ALERTS, "Avisos", NotificationManager.IMPORTANCE_DEFAULT)
+        )
     }
 
     companion object {
         const val CHANNEL_RECORDING = "recording"
+        const val CHANNEL_UPLOAD = "upload"
+        const val CHANNEL_ALERTS = "alerts"
     }
 }

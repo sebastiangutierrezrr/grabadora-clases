@@ -25,4 +25,6 @@ data class Recording(
     val status: RecordingStatus,
     val driveFileId: String? = null,
     val errorMessage: String? = null,
+    /** Google Drive resumable-upload session, so an interrupted upload continues where it stopped. */
+    val uploadSessionUrl: String? = null,
 )

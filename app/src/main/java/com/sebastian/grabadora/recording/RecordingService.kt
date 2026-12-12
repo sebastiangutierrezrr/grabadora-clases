@@ -18,6 +18,7 @@ import com.sebastian.grabadora.App
 import com.sebastian.grabadora.R
 import com.sebastian.grabadora.data.Recording
 import com.sebastian.grabadora.data.RecordingStatus
+import com.sebastian.grabadora.pipeline.Pipeline
 import com.sebastian.grabadora.schedule.Schedule
 import com.sebastian.grabadora.ui.MainActivity
 import kotlinx.coroutines.launch
@@ -135,7 +136,8 @@ class RecordingService : Service() {
                     status = if (ok) RecordingStatus.SAVED else RecordingStatus.INTERRUPTED,
                 )
             )
-            // Phase 3: the Drive upload will be queued here.
+            // Next step: upload to Drive (and later steps, see Pipeline).
+            if (ok) Pipeline.enqueue(this@RecordingService, id)
         }
         RecorderState.setLastSaved(f?.name)
         stopSelfCompletely()

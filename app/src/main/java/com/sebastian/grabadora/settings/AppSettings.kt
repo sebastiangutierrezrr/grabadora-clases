@@ -19,7 +19,32 @@ class AppSettings(context: Context) {
         _calendarIds.value = ids
     }
 
+    private val _driveConnected = MutableStateFlow(prefs.getBoolean(KEY_DRIVE, false))
+    /** True once the user has given the app permission to use Google Drive. */
+    val driveConnected: StateFlow<Boolean> = _driveConnected
+
+    private val _driveEmail = MutableStateFlow(prefs.getString(KEY_DRIVE_EMAIL, null))
+    val driveEmail: StateFlow<String?> = _driveEmail
+
+    fun setDrive(connected: Boolean, email: String?) {
+        prefs.edit().putBoolean(KEY_DRIVE, connected).putString(KEY_DRIVE_EMAIL, email).apply()
+        _driveConnected.value = connected
+        _driveEmail.value = email
+    }
+
+    private val _wifiOnly = MutableStateFlow(prefs.getBoolean(KEY_WIFI_ONLY, true))
+    /** Upload only on Wi-Fi (on by default). */
+    val wifiOnly: StateFlow<Boolean> = _wifiOnly
+
+    fun setWifiOnly(value: Boolean) {
+        prefs.edit().putBoolean(KEY_WIFI_ONLY, value).apply()
+        _wifiOnly.value = value
+    }
+
     private companion object {
         const val KEY_CALENDARS = "calendar_ids"
+        const val KEY_DRIVE = "drive_connected"
+        const val KEY_DRIVE_EMAIL = "drive_email"
+        const val KEY_WIFI_ONLY = "wifi_only"
     }
 }

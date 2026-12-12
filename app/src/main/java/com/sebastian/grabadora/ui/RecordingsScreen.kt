@@ -44,6 +44,8 @@ import java.time.Instant
 @Composable
 fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val recordings by vm.recordings.collectAsStateWithLifecycle()
+    val driveConnected by vm.settings.driveConnected.collectAsStateWithLifecycle()
+    val wifiOnly by vm.settings.wifiOnly.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Recording?>(null) }
 
     // A single simple player for listening to recordings inside the app.
@@ -80,6 +82,7 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Text("Grabaciones", style = MaterialTheme.typography.headlineSmall) }
+            item { DriveCard(vm) }
             playError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (recordings.isEmpty()) {
                 item { Text("Todavía no hay grabaciones.") }
@@ -90,6 +93,13 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     isPlaying = playingId == r.id,
                     onPlay = { togglePlay(r) },
                     onDelete = { toDelete = r },
+                    onRetry = { vm.retryUpload(r) },
+                    hint = when {
+                        r.status != RecordingStatus.SAVED -> null
+                        !driveConnected -> "Conecta Google Drive para subirla."
+                        wifiOnly -> "Se subirá cuando haya Wi-Fi."
+                        else -> "En cola para subir."
+                    },
                 )
             }
         }
@@ -117,7 +127,14 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RecordingCard(r: Recording, isPlaying: Boolean, onPlay: () -> Unit, onDelete: () -> Unit) {
+private fun RecordingCard(
+    r: Recording,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onDelete: () -> Unit,
+    onRetry: () -> Unit,
+    hint: String?,
+) {
     val start = Instant.ofEpochMilli(r.startedAt).atZone(Schedule.ZONE)
     val fileExists = r.filePath?.let { File(it).exists() } == true
     val sizeMb = r.filePath?.let { File(it).length() / 1_048_576.0 } ?: 0.0
@@ -135,7 +152,11 @@ private fun RecordingCard(r: Recording, isPlaying: Boolean, onPlay: () -> Unit, 
                     style = MaterialTheme.typography.bodySmall,
                 )
                 StatusChip(r.status)
-                r.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (r.status == RecordingStatus.FAILED) {
+                    r.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = onRetry) { Text("Reintentar") }
+                }
             }
             if (fileExists && r.status != RecordingStatus.RECORDING) {
                 IconButton(onClick = onPlay) {

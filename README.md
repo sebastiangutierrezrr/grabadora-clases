@@ -9,7 +9,7 @@ Kotlin + Jetpack Compose, un solo módulo.
 |---|---|---|
 | 1 | Horario, grabación en segundo plano, guardado local | ✅ |
 | 2 | Lista de grabaciones + clases desde Google Calendar | ✅ |
-| 3 | Inicio de sesión con Google + subida a Drive | pendiente |
+| 3 | Conexión con Google + subida a Drive | ✅ |
 | 4 | Recordatorios antes de cada clase | pendiente |
 
 ## Cómo está organizado
@@ -22,7 +22,11 @@ Todo el código está en `app/src/main/java/com/sebastian/grabadora/`:
 | `data/` | Base de datos local (Room). `SchoolClass` = una clase del horario, `Recording` = una grabación y su estado. |
 | `schedule/Schedule.kt` | Zona horaria (America/Bogota), qué clase hay ahora y cuál es la próxima. Une las clases del calendario y las manuales en una sola lista (`ClassSlot`). |
 | `calendar/CalendarSource.kt` | Lee los eventos de los calendarios elegidos (Google Calendar sincronizado en el teléfono; no requiere iniciar sesión en la app). El título del evento es el nombre de la clase. Se ignoran los eventos de todo el día. |
-| `settings/AppSettings.kt` | Ajustes guardados en el teléfono (calendarios elegidos). |
+| `settings/AppSettings.kt` | Ajustes guardados en el teléfono (calendarios elegidos, Drive conectado, "Subir solo con Wi-Fi"). |
+| `drive/DriveAuth.kt` | Permiso de Google con el alcance mínimo `drive.file` (la app solo ve lo que ella misma creó). |
+| `drive/DriveClient.kt` | Llamadas a la API REST de Drive v3: crear/buscar carpetas y subida reanudable por partes de 5 MB. |
+| `pipeline/Pipeline.kt` | Qué pasa con una grabación al terminar. Hoy: subir. **Aquí se agregan pasos futuros** (`.then(...)`, p. ej. transcripción). |
+| `pipeline/UploadWorker.kt` | Trabajo en segundo plano (WorkManager) que sube a `Mi unidad/Clases/[clase]/`, reintenta solo y borra el archivo local solo si Drive confirma el tamaño completo. |
 | `recording/RecordingService.kt` | Servicio en primer plano que graba (AAC .m4a, mono, 64 kbps) con la pantalla apagada y muestra la notificación con el tiempo y el botón **Detener**. |
 | `recording/FileNaming.kt` | Nombres de archivo `YYYY-MM-DD_HHmm_Clase.m4a`. |
 | `ui/` | Pantallas en Compose: `HomeScreen` (Grabar), `TimetableScreen` + `CalendarCard` (Horario), `RecordingsScreen` (Grabaciones, con reproductor y borrado). |
@@ -32,9 +36,16 @@ Las grabaciones se guardan en la carpeta privada de la app en el teléfono:
 (se puede ver conectando el teléfono al computador por USB).
 **Ojo:** si desinstalas la app, esa carpeta se borra.
 
-**Para agregar pasos después de grabar** (por ejemplo, transcripción en la v2): el punto
-de partida es `RecordingService.stopAndSave()`. A partir de la Fase 3, ahí se encadena el
-trabajo de subida (WorkManager), y se pueden agregar más trabajos después.
+**Para agregar pasos después de grabar** (por ejemplo, transcripción en la v2): agrega un
+nuevo `Worker` y encadénalo en `Pipeline.enqueue()` con `.then(...)`.
+
+## Configuración de Google Cloud (una sola vez)
+
+- Proyecto con la **Google Drive API** habilitada.
+- Pantalla de consentimiento (Google Auth Platform) en modo **Testing**, con tu correo como usuario de prueba y el alcance `.../auth/drive.file`.
+- Cliente OAuth tipo **Android**: paquete `com.sebastian.grabadora` + la SHA-1 de abajo.
+- La app no lleva ningún "client ID" en el código: Google lo reconoce por el paquete + SHA-1.
+- En modo Testing, Google puede pedir reconectar cada 7 días. Si molesta, se puede **publicar** la app en la consola (con solo `drive.file` no requiere verificación).
 
 ## Cómo instalar (la forma fácil)
 
