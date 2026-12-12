@@ -10,7 +10,7 @@ Kotlin + Jetpack Compose, un solo módulo.
 | 1 | Horario, grabación en segundo plano, guardado local | ✅ |
 | 2 | Lista de grabaciones + clases desde Google Calendar | ✅ |
 | 3 | Conexión con Google + subida a Drive | ✅ |
-| 4 | Recordatorios antes de cada clase | pendiente |
+| 4 | Recordatorios antes de cada clase | ✅ |
 
 ## Cómo está organizado
 
@@ -29,7 +29,8 @@ Todo el código está en `app/src/main/java/com/sebastian/grabadora/`:
 | `pipeline/UploadWorker.kt` | Trabajo en segundo plano (WorkManager) que sube a `Mi unidad/Clases/[clase]/`, reintenta solo y borra el archivo local solo si Drive confirma el tamaño completo. |
 | `recording/RecordingService.kt` | Servicio en primer plano que graba (AAC .m4a, mono, 64 kbps) con la pantalla apagada y muestra la notificación con el tiempo y el botón **Detener**. |
 | `recording/FileNaming.kt` | Nombres de archivo `YYYY-MM-DD_HHmm_Clase.m4a`. |
-| `ui/` | Pantallas en Compose: `HomeScreen` (Grabar), `TimetableScreen` + `CalendarCard` (Horario), `RecordingsScreen` (Grabaciones, con reproductor y borrado). |
+| `reminders/` | `ReminderScheduler` deja programada una alarma exacta para la próxima clase (calendario + manuales); `ReminderReceiver` muestra "[Clase] empieza pronto — ¿Grabar?" y programa la siguiente, y vuelve a programar tras reiniciar el teléfono; `ReminderRefreshWorker` revisa cada hora por si cambió el calendario. Al tocar el aviso, `MainActivity` empieza a grabar esa clase. |
+| `ui/` | Pantallas en Compose: `HomeScreen` (Grabar), `TimetableScreen` + `CalendarCard` (Horario), `RecordingsScreen` + `DriveCard` (Grabaciones, Drive, reproductor y borrado), `RemindersCard` (ajustes de recordatorios). |
 
 Las grabaciones se guardan en la carpeta privada de la app en el teléfono:
 `Android/data/com.sebastian.grabadora/files/Grabaciones/`

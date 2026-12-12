@@ -4,11 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sebastian.grabadora.App
-import com.sebastian.grabadora.calendar.CalendarSource
 import com.sebastian.grabadora.data.Recording
 import com.sebastian.grabadora.data.SchoolClass
 import com.sebastian.grabadora.drive.DriveClient
 import com.sebastian.grabadora.pipeline.Pipeline
+import com.sebastian.grabadora.reminders.ReminderScheduler
 import com.sebastian.grabadora.schedule.ClassSlot
 import com.sebastian.grabadora.schedule.Schedule
 import kotlinx.coroutines.Dispatchers
@@ -41,11 +41,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Concrete class sessions from 7 days ago to 8 days ahead: manual timetable + Google Calendar. */
     val slots: StateFlow<List<ClassSlot>> =
         combine(classes, settings.calendarIds, ticker, refresh) { manual, calendarIds, _, _ ->
-            val now = Schedule.now()
-            val from = now.minusDays(7)
-            val to = now.plusDays(8)
-            Schedule.manualSlots(manual, from, 15) +
-                CalendarSource.events(app, calendarIds, from.toInstant(), to.toInstant())
+            Schedule.allSlots(app, manual, calendarIds)
         }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -53,11 +49,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Re-read the calendar (e.g. right after the calendar permission is granted). */
     fun refreshCalendar() { refresh.value++ }
 
-    fun setCalendars(ids: Set<Long>) { settings.setCalendarIds(ids); refreshCalendar() }
+    fun setCalendars(ids: Set<Long>) {
+        settings.setCalendarIds(ids); refreshCalendar(); rescheduleReminders()
+    }
 
-    fun saveClass(c: SchoolClass) = viewModelScope.launch { db.classDao().upsert(c) }
+    fun saveClass(c: SchoolClass) = viewModelScope.launch {
+        db.classDao().upsert(c); ReminderScheduler.reschedule(app)
+    }
 
-    fun deleteClass(c: SchoolClass) = viewModelScope.launch { db.classDao().delete(c) }
+    fun deleteClass(c: SchoolClass) = viewModelScope.launch {
+        db.classDao().delete(c); ReminderScheduler.reschedule(app)
+    }
+
+    fun setReminders(enabled: Boolean, minutes: Int) {
+        settings.setReminders(enabled, minutes); rescheduleReminders()
+    }
+
+    /** Next reminder that is scheduled (shown in the Horario tab). */
+    val nextReminder = ReminderScheduler.next
+
+    fun rescheduleReminders() = viewModelScope.launch { ReminderScheduler.reschedule(app) }
 
     /** Deletes the recording from the list and its file from the phone (not from Drive). */
     fun deleteRecording(r: Recording) = viewModelScope.launch(Dispatchers.IO) {

@@ -1,5 +1,7 @@
 package com.sebastian.grabadora.schedule
 
+import android.content.Context
+import com.sebastian.grabadora.calendar.CalendarSource
 import com.sebastian.grabadora.data.SchoolClass
 import java.time.DayOfWeek
 import java.time.ZoneId
@@ -55,6 +57,16 @@ object Schedule {
             }
         }
         return result
+    }
+
+    /**
+     * All class sessions from 7 days ago to 8 days ahead: the manual timetable plus
+     * the events of the chosen Google Calendar calendars. Reads the calendar: call off the main thread.
+     */
+    fun allSlots(context: Context, manual: List<SchoolClass>, calendarIds: Set<Long>, now: ZonedDateTime = now()): List<ClassSlot> {
+        val from = now.minusDays(7)
+        val to = now.plusDays(8)
+        return manualSlots(manual, from, 15) + CalendarSource.events(context, calendarIds, from.toInstant(), to.toInstant())
     }
 
     /** The class happening at [time], if any. */

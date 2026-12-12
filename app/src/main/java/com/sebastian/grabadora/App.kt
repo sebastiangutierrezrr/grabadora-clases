@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import com.sebastian.grabadora.data.AppDatabase
 import com.sebastian.grabadora.data.RecordingStatus
 import com.sebastian.grabadora.pipeline.Pipeline
+import com.sebastian.grabadora.reminders.ReminderScheduler
 import com.sebastian.grabadora.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        ReminderScheduler.startPeriodicRefresh(this)
 
         // If the app process starts and a recording is still marked "recording",
         // the previous process was killed mid-recording. Mark it as interrupted.
@@ -34,6 +36,8 @@ class App : Application() {
             db.recordingDao().markStatus(from = RecordingStatus.UPLOADING, to = RecordingStatus.SAVED)
             // Make sure every pending recording is queued for upload.
             Pipeline.enqueueAllPending(this@App)
+            // Set the alarm for the next class reminder.
+            ReminderScheduler.reschedule(this@App)
         }
     }
 
@@ -53,11 +57,17 @@ class App : Application() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, "Avisos", NotificationManager.IMPORTANCE_DEFAULT)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_REMINDERS, "Recordatorios de clase", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Aviso unos minutos antes de cada clase"
+            }
+        )
     }
 
     companion object {
         const val CHANNEL_RECORDING = "recording"
         const val CHANNEL_UPLOAD = "upload"
         const val CHANNEL_ALERTS = "alerts"
+        const val CHANNEL_REMINDERS = "reminders"
     }
 }

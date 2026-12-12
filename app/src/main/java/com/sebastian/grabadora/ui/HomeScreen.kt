@@ -77,9 +77,11 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val current = Schedule.currentSlot(slots, now)
     val next = if (current == null) Schedule.nextSlot(slots, now) else null
 
-    // The class chosen for the next recording. Defaults to the current class.
+    // The class chosen for the next recording. Defaults to the current class,
+    // or to the next one if it starts within 15 minutes.
     var chosen by remember { mutableStateOf<String?>(null) }
-    val selected = chosen ?: current?.name ?: OTHER
+    val soon = next?.takeIf { it.start.isBefore(now.plusMinutes(15)) }
+    val selected = chosen ?: current?.name ?: soon?.name ?: OTHER
     val options = (classes.map { it.name } + slots.map { it.name })
         .distinct().sortedBy { it.lowercase() }.filter { it != OTHER } + OTHER
 

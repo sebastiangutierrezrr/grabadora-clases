@@ -64,6 +64,7 @@ fun TimetableScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             item { Text("Mi horario", style = MaterialTheme.typography.headlineSmall) }
             item { CalendarCard(vm) }
             item { UpcomingClasses(vm) }
+            item { RemindersCard(vm) }
             item {
                 Text(
                     "Clases manuales (opcional, para clases que no están en el calendario)",

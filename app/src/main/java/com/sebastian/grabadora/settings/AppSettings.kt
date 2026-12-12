@@ -41,7 +41,29 @@ class AppSettings(context: Context) {
         _wifiOnly.value = value
     }
 
+    private val _remindersEnabled = MutableStateFlow(prefs.getBoolean(KEY_REMINDERS, true))
+    /** Notify a few minutes before each class (on by default). */
+    val remindersEnabled: StateFlow<Boolean> = _remindersEnabled
+
+    private val _reminderMinutes = MutableStateFlow(prefs.getInt(KEY_REMINDER_MINUTES, 5))
+    /** How many minutes before the class the reminder appears. */
+    val reminderMinutes: StateFlow<Int> = _reminderMinutes
+
+    fun setReminders(enabled: Boolean, minutes: Int) {
+        prefs.edit().putBoolean(KEY_REMINDERS, enabled).putInt(KEY_REMINDER_MINUTES, minutes).apply()
+        _remindersEnabled.value = enabled
+        _reminderMinutes.value = minutes
+    }
+
+    /** Start time (millis) of the last class we already reminded about, to never remind twice. */
+    var lastRemindedStart: Long
+        get() = prefs.getLong(KEY_LAST_REMINDED, 0)
+        set(value) = prefs.edit().putLong(KEY_LAST_REMINDED, value).apply()
+
     private companion object {
+        const val KEY_REMINDERS = "reminders_enabled"
+        const val KEY_REMINDER_MINUTES = "reminder_minutes"
+        const val KEY_LAST_REMINDED = "last_reminded_start"
         const val KEY_CALENDARS = "calendar_ids"
         const val KEY_DRIVE = "drive_connected"
         const val KEY_DRIVE_EMAIL = "drive_email"
