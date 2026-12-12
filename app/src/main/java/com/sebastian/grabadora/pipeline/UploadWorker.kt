@@ -21,6 +21,8 @@ import com.sebastian.grabadora.drive.DriveClient
 import com.sebastian.grabadora.recording.FileNaming
 import com.sebastian.grabadora.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -97,8 +99,12 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
 
     private suspend fun upload(drive: DriveClient, rec: Recording, file: File): DriveClient.UploadedFile {
-        val root = drive.findOrCreateFolder(ROOT_FOLDER, "root")
-        val folder = drive.findOrCreateFolder(FileNaming.safeName(rec.className), root)
+        // Only one upload at a time may look for / create folders, so two uploads
+        // never create two "Clases" folders at the same moment.
+        val folder = folderLock.withLock {
+            val root = drive.findOrCreateFolder(ROOT_FOLDER, "root")
+            drive.findOrCreateFolder(FileNaming.safeName(rec.className), root)
+        }
 
         // A previous attempt may have finished on Drive without us hearing back.
         drive.findFile(file.name, folder)?.let { if (it.size == file.length()) return it }
@@ -161,5 +167,6 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val NOTIFICATION_ID = 2
         private const val RECONNECT_NOTIFICATION_ID = 3
         private const val MAX_ATTEMPTS = 20
+        private val folderLock = Mutex()
     }
 }

@@ -20,7 +20,7 @@ class DriveClient(private val token: String) {
     /** Finds a folder created by this app, or creates it. [parentId] "root" = My Drive. */
     fun findOrCreateFolder(name: String, parentId: String): String {
         val q = "name = '${escape(name)}' and mimeType = '$FOLDER_MIME' and '$parentId' in parents and trashed = false"
-        val found = JSONObject(request("GET", "$API/files?fields=files(id)&spaces=drive&q=${enc(q)}"))
+        val found = JSONObject(request("GET", "$API/files?fields=files(id)&spaces=drive&orderBy=createdTime&q=${enc(q)}"))
             .getJSONArray("files")
         if (found.length() > 0) return found.getJSONObject(0).getString("id")
 
