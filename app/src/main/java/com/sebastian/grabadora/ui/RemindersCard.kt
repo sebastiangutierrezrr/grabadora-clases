@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sebastian.grabadora.reminders.ReminderScheduler
 import com.sebastian.grabadora.schedule.Schedule
 import java.time.Instant
 
@@ -41,6 +42,7 @@ fun RemindersCard(vm: MainViewModel) {
     val minutes by vm.settings.reminderMinutes.collectAsStateWithLifecycle()
     val next by vm.nextReminder.collectAsStateWithLifecycle()
 
+    var testScheduled by remember { mutableStateOf(false) }
     var notificationsOn by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     LifecycleResumeEffect(Unit) {
         notificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -75,6 +77,18 @@ fun RemindersCard(vm: MainViewModel) {
                     Text("Próximo aviso: ${Schedule.dateTimeText(at)} · ${n.slot.name}",
                         style = MaterialTheme.typography.bodySmall)
                 } ?: Text("No hay clases próximas para avisar.", style = MaterialTheme.typography.bodySmall)
+                if (!ReminderScheduler.exactAlarmsAllowed(context)) {
+                    Text("Android no permite alarmas exactas: el aviso puede llegar unos minutos tarde.",
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = {
+                    ReminderScheduler.scheduleTest(context, 60)
+                    testScheduled = true
+                }) { Text("Probar aviso (en 1 minuto)") }
+                if (testScheduled) {
+                    Text("Listo. Bloquea el teléfono: en 1 minuto debería llegar \"Prueba empieza pronto — ¿Grabar?\".",
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 if (!notificationsOn) {
                     Text("Las notificaciones están desactivadas: no verás los avisos.",
                         color = MaterialTheme.colorScheme.error)

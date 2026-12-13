@@ -23,7 +23,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.appScope.launch {
             try {
-                if (intent.action == ACTION_REMIND) {
+                if (intent.action == ACTION_REMIND && intent.getBooleanExtra(EXTRA_TEST, false)) {
+                    showNotification(context, intent.getStringExtra(EXTRA_CLASS_NAME) ?: "Prueba",
+                        intent.getLongExtra(EXTRA_START, 0))
+                    return@launch // a test does not touch the real schedule
+                } else if (intent.action == ACTION_REMIND) {
                     val name = intent.getStringExtra(EXTRA_CLASS_NAME)
                     val start = intent.getLongExtra(EXTRA_START, 0)
                     if (name != null && start != app.settings.lastRemindedStart &&
@@ -68,6 +72,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_REMIND = "com.sebastian.grabadora.REMIND"
         const val EXTRA_CLASS_NAME = "className"
         const val EXTRA_START = "start"
+        const val EXTRA_TEST = "test"
         const val NOTIFICATION_ID = 4
     }
 }

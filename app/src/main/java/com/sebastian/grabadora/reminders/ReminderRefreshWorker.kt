@@ -11,3 +11,12 @@ class ReminderRefreshWorker(context: Context, params: WorkerParameters) : Corout
         return Result.success()
     }
 }
+
+/** Runs when the phone's calendar changes; updates the next reminder and keeps watching. */
+class ReminderCalendarWatcher(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        ReminderScheduler.reschedule(applicationContext)
+        ReminderScheduler.watchCalendar(applicationContext, replace = true)
+        return Result.success()
+    }
+}
