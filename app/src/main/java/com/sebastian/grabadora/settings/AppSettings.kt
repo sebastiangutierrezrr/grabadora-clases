@@ -60,7 +60,50 @@ class AppSettings(context: Context) {
         get() = prefs.getLong(KEY_LAST_REMINDED, 0)
         set(value) = prefs.edit().putLong(KEY_LAST_REMINDED, value).apply()
 
+    // ---- Transcription provider (any OpenAI-compatible service) ----
+
+    private val secrets = SecretStore(context)
+
+    private val _transcription = MutableStateFlow(
+        TranscriptionConfig(
+            baseUrl = prefs.getString(KEY_TR_URL, null) ?: TranscriptionConfig.DEFAULT_BASE_URL,
+            model = prefs.getString(KEY_TR_MODEL, null) ?: TranscriptionConfig.DEFAULT_MODEL,
+            language = prefs.getString(KEY_TR_LANG, null) ?: TranscriptionConfig.DEFAULT_LANGUAGE,
+        )
+    )
+    /** Base URL, model and language. The API key is kept apart, encrypted ([apiKey]). */
+    val transcription: StateFlow<TranscriptionConfig> = _transcription
+
+    fun setTranscription(config: TranscriptionConfig) {
+        prefs.edit()
+            .putString(KEY_TR_URL, config.baseUrl.trim().trimEnd('/'))
+            .putString(KEY_TR_MODEL, config.model.trim())
+            .putString(KEY_TR_LANG, config.language.trim())
+            .apply()
+        _transcription.value = config.copy(
+            baseUrl = config.baseUrl.trim().trimEnd('/'), model = config.model.trim(), language = config.language.trim(),
+        )
+    }
+
+    private val _hasApiKey = MutableStateFlow(secrets.get(SECRET_API_KEY) != null)
+    val hasApiKey: StateFlow<Boolean> = _hasApiKey
+
+    /** The transcription API key, decrypted (null if not set). */
+    fun apiKey(): String? = secrets.get(SECRET_API_KEY)
+
+    /** Last 4 characters, to show which key is saved without showing it. */
+    fun apiKeyHint(): String? = apiKey()?.takeLast(4)
+
+    fun setApiKey(value: String?) {
+        if (value.isNullOrBlank()) secrets.remove(SECRET_API_KEY) else secrets.put(SECRET_API_KEY, value.trim())
+        _hasApiKey.value = !value.isNullOrBlank()
+    }
+
     private companion object {
+        const val KEY_TR_URL = "transcription_base_url"
+        const val KEY_TR_MODEL = "transcription_model"
+        const val KEY_TR_LANG = "transcription_language"
+        const val SECRET_API_KEY = "transcription_api_key"
         const val KEY_REMINDERS = "reminders_enabled"
         const val KEY_REMINDER_MINUTES = "reminder_minutes"
         const val KEY_LAST_REMINDED = "last_reminded_start"
@@ -68,5 +111,14 @@ class AppSettings(context: Context) {
         const val KEY_DRIVE = "drive_connected"
         const val KEY_DRIVE_EMAIL = "drive_email"
         const val KEY_WIFI_ONLY = "wifi_only"
+    }
+}
+
+data class TranscriptionConfig(val baseUrl: String, val model: String, val language: String) {
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+        const val DEFAULT_MODEL = "whisper-large-v3"
+        const val DEFAULT_LANGUAGE = "es"
+        val GROQ = TranscriptionConfig(DEFAULT_BASE_URL, DEFAULT_MODEL, DEFAULT_LANGUAGE)
     }
 }

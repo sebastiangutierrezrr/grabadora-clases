@@ -38,7 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sebastian.grabadora.data.Recording
+import com.sebastian.grabadora.data.ChunkProgress
 import com.sebastian.grabadora.data.RecordingStatus
+import com.sebastian.grabadora.data.TranscriptStatus
 import com.sebastian.grabadora.schedule.Schedule
 import java.io.File
 import java.time.Instant
@@ -49,6 +51,7 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val driveConnected by vm.settings.driveConnected.collectAsStateWithLifecycle()
     val wifiOnly by vm.settings.wifiOnly.collectAsStateWithLifecycle()
     val counts by vm.bookmarkCounts.collectAsStateWithLifecycle()
+    val progress by vm.chunkProgress.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Recording?>(null) }
 
     // Detail screen of one recording (tap a card to open it).
@@ -92,7 +95,9 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Text("Grabaciones", style = MaterialTheme.typography.headlineSmall) }
-            item { DriveCard(vm) }
+            if (!driveConnected) {
+                item { Text("Google Drive no está conectado: conéctalo en la pestaña Ajustes.", color = MaterialTheme.colorScheme.error) }
+            }
             playError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (recordings.isEmpty()) {
                 item { Text("Todavía no hay grabaciones.") }
@@ -106,6 +111,7 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     onRetry = { vm.retryUpload(r) },
                     onOpen = { stopPlayer(); openId = r.id },
                     stars = counts[r.id]?.stars ?: 0,
+                    transcript = transcriptLabel(r, progress[r.id]),
                     notes = counts[r.id]?.notes ?: 0,
                     hint = when {
                         r.status != RecordingStatus.SAVED -> null
@@ -149,6 +155,7 @@ private fun RecordingCard(
     onOpen: () -> Unit,
     stars: Int,
     notes: Int,
+    transcript: String?,
     hint: String?,
 ) {
     val start = Instant.ofEpochMilli(r.startedAt).atZone(Schedule.ZONE)
@@ -170,6 +177,7 @@ private fun RecordingCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 StatusChip(r.status)
+                transcript?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold) }
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (r.status == RecordingStatus.FAILED) {
                     r.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -186,6 +194,22 @@ private fun RecordingCard(
                 IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Eliminar") }
             }
         }
+    }
+}
+
+/** One line about the transcription, e.g. "📝 Transcribiendo (3/9 partes)". */
+fun transcriptLabel(r: Recording, progress: ChunkProgress?): String? {
+    val parts = progress?.takeIf { it.total > 1 }?.let { " (${it.done}/${it.total} partes)" }.orEmpty()
+    return when (r.transcriptStatus) {
+        TranscriptStatus.NONE -> null
+        TranscriptStatus.QUEUED -> "📝 Transcripción en cola$parts"
+        TranscriptStatus.TRANSCRIBING -> "📝 Transcribiendo…$parts"
+        TranscriptStatus.WAITING -> {
+            val until = r.transcriptWaitUntil?.let { Schedule.timeText(Instant.ofEpochMilli(it).atZone(Schedule.ZONE)) }
+            "⏳ Esperando el límite del servicio${until?.let { " (sigue a las $it)" }.orEmpty()}$parts"
+        }
+        TranscriptStatus.DONE -> "📝 Transcrita ✓"
+        TranscriptStatus.FAILED -> "📝 Falló la transcripción"
     }
 }
 

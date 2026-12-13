@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         Tab.HOME -> HomeScreen(vm, modifier)
                         Tab.TIMETABLE -> TimetableScreen(vm, modifier)
                         Tab.RECORDINGS -> RecordingsScreen(vm, modifier)
+                        Tab.SETTINGS -> SettingsScreen(vm, modifier)
                     }
                 }
             }
@@ -106,5 +108,6 @@ class MainActivity : ComponentActivity() {
         HOME("Grabar", Icons.Filled.Home),
         TIMETABLE("Horario", Icons.Filled.DateRange),
         @Suppress("DEPRECATION") RECORDINGS("Grabaciones", Icons.Filled.List),
+        SETTINGS("Ajustes", Icons.Filled.Settings),
     }
 }

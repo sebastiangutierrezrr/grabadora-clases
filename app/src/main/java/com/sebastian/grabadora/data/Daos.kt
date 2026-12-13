@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,9 @@ interface ClassDao {
 interface RecordingDao {
     @Query("SELECT * FROM recordings ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<Recording>>
+
+    @Query("SELECT * FROM recordings")
+    suspend fun all(): List<Recording>
 
     @Query("SELECT * FROM recordings WHERE id = :id")
     suspend fun get(id: Long): Recording?
@@ -70,4 +74,63 @@ interface BookmarkDao {
             "FROM bookmarks GROUP BY recordingId"
     )
     fun observeCounts(): Flow<List<BookmarkCount>>
+}
+
+@Dao
+interface TranscriptDao {
+    @Query("SELECT * FROM transcript_chunks WHERE recordingId = :recordingId ORDER BY idx")
+    suspend fun chunks(recordingId: Long): List<TranscriptChunk>
+
+    @Query("SELECT * FROM transcript_chunks WHERE recordingId = :recordingId ORDER BY idx")
+    fun observeChunks(recordingId: Long): Flow<List<TranscriptChunk>>
+
+    @Insert
+    suspend fun insertChunks(chunks: List<TranscriptChunk>)
+
+    @Query("SELECT * FROM transcript_segments WHERE recordingId = :recordingId ORDER BY startMs")
+    suspend fun segments(recordingId: Long): List<TranscriptSegment>
+
+    @Query("SELECT * FROM transcript_segments WHERE recordingId = :recordingId ORDER BY startMs")
+    fun observeSegments(recordingId: Long): Flow<List<TranscriptSegment>>
+
+    @Insert
+    suspend fun insertSegments(segments: List<TranscriptSegment>)
+
+    @Query("UPDATE transcript_chunks SET done = 1 WHERE id = :chunkId")
+    suspend fun markChunkDone(chunkId: Long)
+
+    @Query("DELETE FROM transcript_segments WHERE recordingId = :recordingId AND chunkIdx = :chunkIdx")
+    suspend fun deleteSegmentsOfChunk(recordingId: Long, chunkIdx: Int)
+
+    /** Saves a finished part atomically: its segments + "done", or nothing. */
+    @Transaction
+    suspend fun saveChunkResult(chunk: TranscriptChunk, segments: List<TranscriptSegment>) {
+        deleteSegmentsOfChunk(chunk.recordingId, chunk.idx)
+        insertSegments(segments)
+        markChunkDone(chunk.id)
+    }
+
+    @Query("DELETE FROM transcript_chunks WHERE recordingId = :recordingId")
+    suspend fun deleteChunks(recordingId: Long)
+
+    @Query("DELETE FROM transcript_segments WHERE recordingId = :recordingId")
+    suspend fun deleteSegments(recordingId: Long)
+
+    /** Done parts / all parts, per recording (for "Transcribiendo 3/9"). */
+    @Query("SELECT recordingId, SUM(done) AS done, COUNT(*) AS total FROM transcript_chunks GROUP BY recordingId")
+    fun observeProgress(): Flow<List<ChunkProgress>>
+}
+
+data class ChunkProgress(val recordingId: Long, val done: Int, val total: Int)
+
+@Dao
+interface ClassSettingsDao {
+    @Query("SELECT * FROM class_settings")
+    fun observeAll(): Flow<List<ClassSettings>>
+
+    @Query("SELECT * FROM class_settings WHERE className = :className")
+    suspend fun get(className: String): ClassSettings?
+
+    @Upsert
+    suspend fun upsert(settings: ClassSettings)
 }

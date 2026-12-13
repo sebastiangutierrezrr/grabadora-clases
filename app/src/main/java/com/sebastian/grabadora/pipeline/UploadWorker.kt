@@ -55,16 +55,17 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             if (uploaded.size != file.length()) {
                 throw java.io.IOException("El tamaño en Drive no coincide (${uploaded.size} de ${file.length()} bytes)")
             }
-            // Drive confirmed the full file: now it is safe to delete the local copy.
-            file.delete()
+            // Drive confirmed the full file. The local copy stays until it is also
+            // transcribed (v2 rule); Pipeline decides when it can be deleted.
             dao.get(recordingId)?.let {
                 dao.update(
                     it.copy(
                         status = RecordingStatus.UPLOADED, driveFileId = uploaded.id,
-                        filePath = null, uploadSessionUrl = null, errorMessage = null,
+                        uploadSessionUrl = null, errorMessage = null,
                     )
                 )
             }
+            Pipeline.deleteLocalIfFinished(app, recordingId)
             Result.success()
         } catch (e: NeedsSignInException) {
             markFailed("Vuelve a conectar Google Drive (pestaña Grabaciones)")

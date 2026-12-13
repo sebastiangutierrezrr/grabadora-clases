@@ -36,6 +36,7 @@ class App : Application() {
             db.recordingDao().markStatus(from = RecordingStatus.UPLOADING, to = RecordingStatus.SAVED)
             // Make sure every pending recording is queued for upload.
             Pipeline.enqueueAllPending(this@App)
+            Pipeline.resumeTranscriptions(this@App)
             // Set the alarm for the next class reminder.
             ReminderScheduler.reschedule(this@App)
         }

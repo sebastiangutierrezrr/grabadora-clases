@@ -15,8 +15,8 @@ android {
         applicationId = "com.sebastian.grabadora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5"
+        versionCode = 8
+        versionName = "0.6"
     }
 
     // One fixed signing key, so updates install over the previous version and the SHA-1

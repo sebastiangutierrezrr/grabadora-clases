@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sebastian.grabadora.data.Bookmark
 import com.sebastian.grabadora.data.Recording
+import com.sebastian.grabadora.data.TranscriptStatus
 import com.sebastian.grabadora.schedule.Schedule
 import kotlinx.coroutines.delay
 import java.io.File
@@ -46,6 +47,9 @@ import java.time.Instant
 fun RecordingDetailScreen(vm: MainViewModel, rec: Recording, onBack: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onBack)
     val bookmarks by remember(rec.id) { vm.bookmarksFor(rec.id) }.collectAsStateWithLifecycle(emptyList())
+    val segments by remember(rec.id) { vm.segmentsFor(rec.id) }.collectAsStateWithLifecycle(emptyList())
+    val progress by vm.chunkProgress.collectAsStateWithLifecycle()
+    val hasKey by vm.settings.hasApiKey.collectAsStateWithLifecycle()
     val start = Instant.ofEpochMilli(rec.startedAt).atZone(Schedule.ZONE)
     val file = rec.filePath?.let { File(it) }?.takeIf { it.exists() }
 
@@ -119,6 +123,42 @@ fun RecordingDetailScreen(vm: MainViewModel, rec: Recording, onBack: () -> Unit,
         }
         items(bookmarks, key = { it.id }) { b ->
             BookmarkRow(b, onClick = { playFrom(b.offsetMs) }, onDelete = { vm.deleteBookmark(b) })
+        }
+
+        // ---- Transcription ----
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("📝 Transcripción", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    transcriptLabel(rec, progress[rec.id])?.let { Text(it) }
+                    if (rec.transcriptStatus == TranscriptStatus.FAILED || rec.transcriptStatus == TranscriptStatus.QUEUED) {
+                        rec.transcriptError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    val canStart = rec.transcriptStatus == TranscriptStatus.NONE || rec.transcriptStatus == TranscriptStatus.FAILED
+                    if (canStart) {
+                        when {
+                            file == null -> Text("Para transcribir hace falta el audio en el teléfono.", style = MaterialTheme.typography.bodySmall)
+                            !hasKey -> Text("Agrega tu API key en la pestaña Ajustes para transcribir.", style = MaterialTheme.typography.bodySmall)
+                            else -> Button(onClick = { vm.transcribeNow(rec) }) {
+                                Text(if (rec.transcriptStatus == TranscriptStatus.FAILED) "Reintentar transcripción" else "Transcribir ahora")
+                            }
+                        }
+                    }
+                    if (rec.transcriptStatus == TranscriptStatus.DONE && segments.isEmpty()) {
+                        Text("La transcripción no encontró voz en esta grabación.")
+                    }
+                }
+            }
+        }
+        if (segments.isNotEmpty()) {
+            item { Text("Toca un párrafo para escucharlo.", style = MaterialTheme.typography.bodySmall) }
+        }
+        items(segments, key = { "s" + it.id }) { seg ->
+            Text(
+                "[${formatElapsed(seg.startMs)}]  ${seg.text}",
+                modifier = Modifier.fillMaxWidth().clickable(enabled = file != null) { playFrom(seg.startMs + 10_000) },
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

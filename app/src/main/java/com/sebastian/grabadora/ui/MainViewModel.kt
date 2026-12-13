@@ -6,7 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.sebastian.grabadora.App
 import com.sebastian.grabadora.data.Bookmark
 import com.sebastian.grabadora.data.BookmarkCount
+import com.sebastian.grabadora.data.ChunkProgress
+import com.sebastian.grabadora.data.ClassSettings
 import com.sebastian.grabadora.data.Recording
+import com.sebastian.grabadora.data.TranscriptSegment
+import com.sebastian.grabadora.settings.TranscriptionConfig
+import com.sebastian.grabadora.transcription.TranscriptionClient
 import com.sebastian.grabadora.data.SchoolClass
 import com.sebastian.grabadora.drive.DriveClient
 import com.sebastian.grabadora.pipeline.Pipeline
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Gives the screens the timetable, the calendar classes and the recordings. */
@@ -105,4 +111,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retryUpload(r: Recording) = Pipeline.enqueue(app, r.id, replace = true)
+
+    // ---- v2: transcription ----
+
+    val classSettings: StateFlow<Map<String, ClassSettings>> = db.classSettingsDao().observeAll()
+        .map { list -> list.associateBy { it.className } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun saveClassSettings(cs: ClassSettings) = viewModelScope.launch { db.classSettingsDao().upsert(cs) }
+
+    /** Every class name the app knows: timetable, calendar and past recordings. */
+    val knownClassNames: StateFlow<List<String>> =
+        combine(classes, slots, recordings) { manual, calendar, recs ->
+            (manual.map { it.name } + calendar.map { it.name } + recs.map { it.className })
+                .distinct().sortedBy { it.lowercase() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun segmentsFor(recordingId: Long): Flow<List<TranscriptSegment>> = db.transcriptDao().observeSegments(recordingId)
+
+    /** done/total transcription parts per recording id. */
+    val chunkProgress: StateFlow<Map<Long, ChunkProgress>> = db.transcriptDao().observeProgress()
+        .map { list -> list.associateBy { it.recordingId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun transcribeNow(r: Recording) = viewModelScope.launch {
+        Pipeline.enqueueTranscription(app, r.id, replace = true)
+    }
+
+    fun setTranscriptionConfig(config: TranscriptionConfig) = settings.setTranscription(config)
+
+    fun setApiKey(key: String?) = settings.setApiKey(key)
+
+    /** Tries the URL + key; returns a message for the screen. */
+    suspend fun testTranscriptionConnection(): String = withContext(Dispatchers.IO) {
+        val key = settings.apiKey() ?: return@withContext "Primero guarda la API key."
+        val c = settings.transcription.value
+        try {
+            TranscriptionClient(c.baseUrl, key, c.model, c.language).testConnection()
+        } catch (e: Exception) {
+            "No funcionó: ${e.message}"
+        }
+    }
 }

@@ -166,36 +166,36 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             lastSaved?.let { Text("Guardado en el teléfono:\n$it", textAlign = TextAlign.Center) }
         } else {
             Text("Grabando: ${rec.className}", style = MaterialTheme.typography.titleLarge)
-            Text(formatElapsed(nowMillis - rec.startedAt), fontSize = 48.sp, fontWeight = FontWeight.Light)
+            Text(formatElapsed(nowMillis - rec.startedAt), fontSize = 40.sp, fontWeight = FontWeight.Light)
 
             // ⭐ Big button: marks this moment as important.
             Button(
                 onClick = { RecordingService.bookmark(context) },
-                modifier = Modifier.fillMaxWidth().height(110.dp),
+                modifier = Modifier.fillMaxWidth().height(80.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = Color.Black),
             ) {
-                Text("⭐ Importante", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("⭐ Importante", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Text(
                 buildString {
                     append("⭐ ${rec.stars}")
                     if (rec.notes > 0) append("   ·   📝 ${rec.notes}")
                 },
-                fontSize = 22.sp,
+                fontSize = 17.sp,
             )
             OutlinedButton(
                 onClick = { noteOffsetMs = System.currentTimeMillis() - rec.startedAt },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("📝 Nota", fontSize = 20.sp) }
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("📝 Nota", fontSize = 16.sp) }
 
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { RecordingService.stop(context) },
                 shape = CircleShape,
-                modifier = Modifier.size(140.dp),
+                modifier = Modifier.size(120.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF424242), contentColor = Color.White),
             ) {
-                Text("DETENER", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("DETENER", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Text(
                 "Puedes apagar la pantalla o salir de la app: la grabación sigue. " +
