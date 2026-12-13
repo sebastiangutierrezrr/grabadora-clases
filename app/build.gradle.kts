@@ -15,8 +15,8 @@ android {
         applicationId = "com.sebastian.grabadora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.4.1"
+        versionCode = 7
+        versionName = "0.5"
     }
 
     // One fixed signing key, so updates install over the previous version and the SHA-1
@@ -50,6 +50,11 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+// Room writes the database layout of each version here (kept in git, helps write migrations).
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {

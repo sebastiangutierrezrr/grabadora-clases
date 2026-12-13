@@ -1,6 +1,7 @@
 package com.sebastian.grabadora.ui
 
 import android.media.MediaPlayer
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +48,15 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val recordings by vm.recordings.collectAsStateWithLifecycle()
     val driveConnected by vm.settings.driveConnected.collectAsStateWithLifecycle()
     val wifiOnly by vm.settings.wifiOnly.collectAsStateWithLifecycle()
+    val counts by vm.bookmarkCounts.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Recording?>(null) }
+
+    // Detail screen of one recording (tap a card to open it).
+    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    recordings.firstOrNull { it.id == openId }?.let { rec ->
+        RecordingDetailScreen(vm, rec, onBack = { openId = null }, modifier = modifier)
+        return
+    }
 
     // A single simple player for listening to recordings inside the app.
     var playingId by remember { mutableStateOf<Long?>(null) }
@@ -94,6 +104,9 @@ fun RecordingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     onPlay = { togglePlay(r) },
                     onDelete = { toDelete = r },
                     onRetry = { vm.retryUpload(r) },
+                    onOpen = { stopPlayer(); openId = r.id },
+                    stars = counts[r.id]?.stars ?: 0,
+                    notes = counts[r.id]?.notes ?: 0,
                     hint = when {
                         r.status != RecordingStatus.SAVED -> null
                         !driveConnected -> "Conecta Google Drive para subirla."
@@ -133,12 +146,15 @@ private fun RecordingCard(
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     onRetry: () -> Unit,
+    onOpen: () -> Unit,
+    stars: Int,
+    notes: Int,
     hint: String?,
 ) {
     val start = Instant.ofEpochMilli(r.startedAt).atZone(Schedule.ZONE)
     val fileExists = r.filePath?.let { File(it).exists() } == true
     val sizeMb = r.filePath?.let { File(it).length() / 1_048_576.0 } ?: 0.0
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(r.className, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -148,6 +164,8 @@ private fun RecordingCard(
                         append("Duración: ")
                         append(if (r.status == RecordingStatus.RECORDING) "en curso" else formatElapsed(r.durationMs))
                         if (fileExists) append("  ·  %.1f MB".format(sizeMb))
+                        if (stars > 0) append("  ·  ⭐ $stars")
+                        if (notes > 0) append("  ·  📝 $notes")
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -172,7 +190,7 @@ private fun RecordingCard(
 }
 
 @Composable
-private fun StatusChip(status: RecordingStatus) {
+fun StatusChip(status: RecordingStatus) {
     val (label, color) = when (status) {
         RecordingStatus.RECORDING -> "Grabando…" to Color(0xFFC62828)
         RecordingStatus.SAVED -> "Guardada en el teléfono" to Color(0xFF616161)

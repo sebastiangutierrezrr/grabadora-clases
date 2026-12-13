@@ -5,7 +5,13 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Live state of the recorder, shared between [RecordingService] and the screens. */
 object RecorderState {
-    data class Active(val recordingId: Long, val className: String, val startedAt: Long)
+    data class Active(
+        val recordingId: Long,
+        val className: String,
+        val startedAt: Long,
+        val stars: Int = 0,
+        val notes: Int = 0,
+    )
 
     private val _active = MutableStateFlow<Active?>(null)
     val active: StateFlow<Active?> = _active

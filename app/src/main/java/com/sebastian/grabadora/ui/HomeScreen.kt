@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +33,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +88,8 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         .distinct().sortedBy { it.lowercase() }.filter { it != OTHER } + OTHER
 
     var permissionMessage by remember { mutableStateOf<String?>(null) }
+    // When not null, the note dialog is open; the note is saved at this moment of the recording.
+    var noteOffsetMs by remember { mutableStateOf<Long?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
@@ -163,23 +167,75 @@ fun HomeScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         } else {
             Text("Grabando: ${rec.className}", style = MaterialTheme.typography.titleLarge)
             Text(formatElapsed(nowMillis - rec.startedAt), fontSize = 48.sp, fontWeight = FontWeight.Light)
+
+            // ⭐ Big button: marks this moment as important.
+            Button(
+                onClick = { RecordingService.bookmark(context) },
+                modifier = Modifier.fillMaxWidth().height(110.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = Color.Black),
+            ) {
+                Text("⭐ Importante", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                buildString {
+                    append("⭐ ${rec.stars}")
+                    if (rec.notes > 0) append("   ·   📝 ${rec.notes}")
+                },
+                fontSize = 22.sp,
+            )
+            OutlinedButton(
+                onClick = { noteOffsetMs = System.currentTimeMillis() - rec.startedAt },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text("📝 Nota", fontSize = 20.sp) }
+
+            Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { RecordingService.stop(context) },
                 shape = CircleShape,
-                modifier = Modifier.size(200.dp),
+                modifier = Modifier.size(140.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF424242), contentColor = Color.White),
             ) {
-                Text("DETENER", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("DETENER", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Text(
-                "Puedes apagar la pantalla o salir de la app: la grabación sigue.",
+                "Puedes apagar la pantalla o salir de la app: la grabación sigue. " +
+                    "El botón ⭐ también está en la notificación, incluso con el teléfono bloqueado.",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
+        noteOffsetMs?.let { offset ->
+            NoteDialog(
+                offsetMs = offset,
+                onDismiss = { noteOffsetMs = null },
+                onSave = { text -> RecordingService.bookmark(context, note = text, offsetMs = offset); noteOffsetMs = null },
+            )
+        }
+
         BatteryCard()
     }
+}
+
+/** Short text note, saved at the moment the 📝 button was tapped (not when it is saved). */
+@Composable
+private fun NoteDialog(offsetMs: Long, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("📝 Nota en ${formatElapsed(offsetMs)}") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("Ej.: no entendí esto, pregunta para el parcial…") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+        },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

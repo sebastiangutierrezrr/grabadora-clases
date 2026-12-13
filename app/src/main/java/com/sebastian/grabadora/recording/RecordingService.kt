@@ -1,6 +1,7 @@
 package com.sebastian.grabadora.recording
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -10,12 +11,16 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.sebastian.grabadora.App
 import com.sebastian.grabadora.R
+import com.sebastian.grabadora.data.Bookmark
 import com.sebastian.grabadora.data.Recording
 import com.sebastian.grabadora.data.RecordingStatus
 import com.sebastian.grabadora.pipeline.Pipeline
@@ -50,6 +55,10 @@ class RecordingService : Service() {
                 }
             }
             ACTION_STOP -> stopAndSave()
+            ACTION_BOOKMARK -> addBookmark(
+                offsetMs = intent.getLongExtra(EXTRA_OFFSET_MS, -1).takeIf { it >= 0 },
+                note = intent.getStringExtra(EXTRA_NOTE)?.trim()?.takeIf { it.isNotEmpty() },
+            )
         }
         return START_NOT_STICKY
     }
@@ -113,6 +122,33 @@ class RecordingService : Service() {
         RecorderState.setActive(RecorderState.Active(recordingId, className, startedAt))
     }
 
+    /**
+     * Saves a ⭐ (note = null) or a 📝 note at [offsetMs] (default: right now),
+     * vibrates and updates the counter in the app and in the notification.
+     */
+    private fun addBookmark(offsetMs: Long?, note: String?) {
+        if (recorder == null) return
+        val id = recordingId
+        val offset = offsetMs ?: (System.currentTimeMillis() - startedAt)
+        app.appScope.launch {
+            app.db.bookmarkDao().insert(Bookmark(recordingId = id, offsetMs = offset, note = note))
+        }
+        RecorderState.active.value?.let {
+            RecorderState.setActive(if (note == null) it.copy(stars = it.stars + 1) else it.copy(notes = it.notes + 1))
+        }
+        vibrate()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    private fun vibrate() {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(VibratorManager::class.java).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        }
+        vibrator?.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
     private fun stopAndSave() {
         val r = recorder ?: run { stopSelfCompletely(); return }
         recorder = null
@@ -166,10 +202,23 @@ class RecordingService : Service() {
             this, 1, Intent(this, RecordingService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val star = PendingIntent.getService(
+            this, 2, Intent(this, RecordingService::class.java).setAction(ACTION_BOOKMARK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val counts = RecorderState.active.value
+        val text = if (counts == null || counts.stars + counts.notes == 0) "Toca ⭐ para marcar un momento importante"
+        else buildString {
+            append("⭐ ${counts.stars}")
+            if (counts.notes > 0) append("  ·  📝 ${counts.notes}")
+        }
         return NotificationCompat.Builder(this, App.CHANNEL_RECORDING)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle("Grabando: $className")
-            .setContentText("Toca para abrir la app")
+            .setContentText(text)
+            // Show the buttons on the lock screen too, so ⭐ works without unlocking.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(0, "⭐ Importante", star)
             .setWhen(startedAt)
             .setUsesChronometer(true)
             .setShowWhen(true)
@@ -186,7 +235,10 @@ class RecordingService : Service() {
         private const val NOTIFICATION_ID = 1
         const val ACTION_START = "start"
         const val ACTION_STOP = "stop"
+        const val ACTION_BOOKMARK = "bookmark"
         const val EXTRA_CLASS_NAME = "className"
+        const val EXTRA_OFFSET_MS = "offsetMs"
+        const val EXTRA_NOTE = "note"
 
         fun start(context: Context, className: String) {
             ContextCompat.startForegroundService(
@@ -194,6 +246,16 @@ class RecordingService : Service() {
                 Intent(context, RecordingService::class.java)
                     .setAction(ACTION_START)
                     .putExtra(EXTRA_CLASS_NAME, className)
+            )
+        }
+
+        /** ⭐ now (note = null), or a 📝 note at the moment [offsetMs] when the user started writing it. */
+        fun bookmark(context: Context, note: String? = null, offsetMs: Long? = null) {
+            context.startService(
+                Intent(context, RecordingService::class.java)
+                    .setAction(ACTION_BOOKMARK)
+                    .putExtra(EXTRA_NOTE, note)
+                    .putExtra(EXTRA_OFFSET_MS, offsetMs ?: -1L)
             )
         }
 

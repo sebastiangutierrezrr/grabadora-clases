@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sebastian.grabadora.App
+import com.sebastian.grabadora.data.Bookmark
+import com.sebastian.grabadora.data.BookmarkCount
 import com.sebastian.grabadora.data.Recording
 import com.sebastian.grabadora.data.SchoolClass
 import com.sebastian.grabadora.drive.DriveClient
@@ -13,7 +15,9 @@ import com.sebastian.grabadora.schedule.ClassSlot
 import com.sebastian.grabadora.schedule.Schedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,6 +35,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val classes: StateFlow<List<SchoolClass>> = db.classDao().observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** ⭐/📝 counts per recording id. */
+    val bookmarkCounts: StateFlow<Map<Long, BookmarkCount>> = db.bookmarkDao().observeCounts()
+        .map { list -> list.associateBy { it.recordingId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun bookmarksFor(recordingId: Long): Flow<List<Bookmark>> = db.bookmarkDao().observeFor(recordingId)
+
+    fun deleteBookmark(b: Bookmark) = viewModelScope.launch { db.bookmarkDao().delete(b) }
 
     val recordings: StateFlow<List<Recording>> = db.recordingDao().observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -73,6 +86,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Deletes the recording from the list and its file from the phone (not from Drive). */
     fun deleteRecording(r: Recording) = viewModelScope.launch(Dispatchers.IO) {
         r.filePath?.let { File(it).delete() }
+        db.bookmarkDao().deleteFor(r.id)
         db.recordingDao().delete(r)
     }
 
