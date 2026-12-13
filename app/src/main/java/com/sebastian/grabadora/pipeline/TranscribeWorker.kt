@@ -59,18 +59,22 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 val prompt = TranscriptionClient.buildPrompt(rec.className, keyTerms, previous)
                 val audio = AudioChunker.extract(file, chunk, chunks.size, applicationContext.cacheDir)
                 try {
-                    val segments = client.transcribe(audio, prompt).map { s ->
-                        TranscriptSegment(
-                            recordingId = recordingId,
-                            chunkIdx = chunk.idx,
-                            startMs = chunk.startMs + (s.start * 1000).toLong(),
-                            endMs = chunk.startMs + (s.end * 1000).toLong(),
-                            text = s.text,
-                        )
-                    }
+                    val segments = client.transcribe(audio.file, prompt)
+                        .map { s ->
+                            TranscriptSegment(
+                                recordingId = recordingId,
+                                chunkIdx = chunk.idx,
+                                // Times inside the part + where the part starts = time in the full recording.
+                                startMs = audio.offsetMs + (s.start * 1000).toLong(),
+                                endMs = audio.offsetMs + (s.end * 1000).toLong(),
+                                text = s.text,
+                            )
+                        }
+                        // Drop the overlap that the neighbouring part already covers.
+                        .filter { AudioChunker.keep(it.startMs, chunk, chunks.size) }
                     transcripts.saveChunkResult(chunk, segments)
                 } finally {
-                    if (audio != file) audio.delete()
+                    if (audio.file != file) audio.file.delete()
                 }
                 val done = transcripts.chunks(recordingId).count { it.done }
                 notifyProgress(rec, done, chunks.size)
